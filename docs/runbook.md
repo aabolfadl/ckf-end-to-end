@@ -13,7 +13,7 @@ Kubeflow notebook server).
 | | |
 |---|---|
 | Google Cloud | a project with billing (the free trial is enough) and `gcloud` on the laptop |
-| VM | `e2-standard-8`: 8 vCPUs and 32 GB, the most a free trial may run at once. Charmed Kubeflow's tutorial asks for 32 GB; the laptop's 16 GB is not enough |
+| VM | `e2-standard-8`: 8 vCPUs and 32 GB, with a 200 GB disk. Charmed Kubeflow's tutorial asks for 32 GB of RAM; the laptop's 16 GB is not enough |
 | Time | the VM costs money only while it runs (the disk is billed either way): stop it between sessions |
 | Versions | Charmed Kubeflow 1.11 (`track/1.11`, release 1.11-ubuntu2), MLflow 2.22, KServe 0.17, Katib 0.19, KFP 2.16, Juju 3.6, Canonical Kubernetes 1.32 |
 
@@ -260,6 +260,12 @@ infra/gcp-vm.sh delete          # all of it, disk included
   module's `risk` variable defaults to `edge`.
 - **Cilium.** CKF's own CI patches Cilium for Istio on Canonical Kubernetes; the tutorial
   doesn't mention it. `setup-vm.sh cilium` applies the same two settings.
+- **A 200 GB disk, not 50.** The `csi-rawfile-default` storage class reserves every
+  volume's full size. Kubeflow + MLflow claim about 124 GiB (three MySQL applications with
+  three 10 GiB units each, two MinIOs, MLMD), and the images take another ~35 GB. With a
+  100 GB disk the last five volumes failed with `ResourceExhausted: Not enough disk space`
+  and Terraform waited on them; growing the disk online (`gcloud compute disks resize`,
+  `growpart`, `resize2fs`) unblocked them.
 - **No LXD or charmcraft** in `concierge.yaml`: nothing here builds charms.
 - **No `agent-version: 3.6.14`.** The tutorial's `concierge.yaml` pins the controller agent
   to 3.6.14 while installing the client from `3.6/stable`. On 2 Dec 2026 that client was

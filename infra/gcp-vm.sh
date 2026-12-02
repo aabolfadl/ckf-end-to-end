@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The MP2 VM on Google Cloud: 8 vCPUs, 32 GB, 100 GB disk, Ubuntu 24.04.
+# The MP2 VM on Google Cloud: 8 vCPUs, 32 GB, 200 GB disk, Ubuntu 24.04.
 #
 #   infra/gcp-vm.sh create     # create the VM (once)
 #   infra/gcp-vm.sh ssh        # a shell on it
@@ -17,7 +17,10 @@ PROJECT="${PROJECT:-$(gcloud config get-value project 2>/dev/null)}"
 ZONE="${ZONE:-europe-west1-b}"
 NAME="${NAME:-ckf}"
 MACHINE="${MACHINE:-e2-standard-8}"
-DISK_GB="${DISK_GB:-100}"
+# 200 GB, not the tutorial's 50: the rawfile storage class reserves each volume's full size,
+# and Kubeflow + MLflow claim about 124 GiB (three 3-unit MySQLs at 10 GiB each, two MinIOs,
+# MLMD) on top of ~35 GB of images. With 100 GB the last volumes failed "Not enough disk space".
+DISK_GB="${DISK_GB:-200}"
 # The Istio ingress gateway's LoadBalancer IP, from infra/concierge.yaml.
 GATEWAY_IP="${GATEWAY_IP:-10.64.140.43}"
 LOCAL_PORT="${LOCAL_PORT:-8080}"
