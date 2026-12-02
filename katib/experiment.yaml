@@ -47,7 +47,10 @@ spec:
       kind: StdOut
   trialTemplate:
     primaryContainerName: training-container
-    retain: false
+    # Keep finished trial Jobs, and with them their pods' logs. On the first run one trial
+    # failed and, with retain: false, its logs were deleted with the Job before anyone could
+    # read them. Completed pods use no CPU or memory.
+    retain: true
     trialParameters:
       - name: learningRate
         description: Shrinkage applied to each boosting iteration
