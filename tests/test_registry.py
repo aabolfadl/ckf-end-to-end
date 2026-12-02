@@ -16,6 +16,8 @@ SKLEARNSERVER_EXTENSIONS = (".joblib", ".pkl", ".pickle")  # kserve v0.17.0 skle
 
 @pytest.fixture
 def tracking(tmp_path, monkeypatch):
+    # SQLite holds runs and the registry; artifacts land in ./mlruns, so work in tmp_path.
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path}/mlflow.db")
     mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
     yield tmp_path

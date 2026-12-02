@@ -26,3 +26,6 @@ terraform.tfvars
 
 # Secrets that must never be committed
 .env
+
+# MLflow file store created by a stray local run
+mlruns/
