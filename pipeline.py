@@ -28,7 +28,7 @@ from typing import NamedTuple
 from kfp import compiler, dsl, kubernetes
 from kfp.dsl import Dataset, Input, Metrics, Model, Output
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 REPOSITORY = "https://github.com/aabolfadl/ckf-end-to-end"
 BASE_IMAGE = "python:3.11-slim"
 

@@ -93,7 +93,7 @@ Each is a PodDefault; without them the notebook can't reach the KFP API, MLflow 
 model bucket. Launch, connect, open a terminal:
 
 ```bash
-git clone --branch v0.1.0 https://github.com/aabolfadl/ckf-end-to-end.git
+git clone --branch v0.1.1 https://github.com/aabolfadl/ckf-end-to-end.git
 ```
 
 Open `ckf-end-to-end/notebooks/ckf-end-to-end.ipynb`, run the install cell, restart the
@@ -118,9 +118,9 @@ while Jupyter and its kernels run `/opt/conda/bin/python` 3.11.
 
 ```bash
 export PATH=/opt/conda/bin:$PATH
-git clone --branch v0.1.0 https://github.com/aabolfadl/ckf-end-to-end.git && cd ckf-end-to-end/notebooks
+git clone --branch v0.1.1 https://github.com/aabolfadl/ckf-end-to-end.git && cd ckf-end-to-end/notebooks
 pip install "kfp[kubernetes]==2.16.1" \
-  "ckf-e2e[mlflow,probe,cluster] @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz"
+  "ckf-e2e[mlflow,probe,cluster] @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.1.tar.gz"
 jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
   --output ~/executed.ipynb ckf-end-to-end.ipynb
 ```
@@ -245,7 +245,7 @@ only to look up a version's storage URI:
 sudo snap install astral-uv --classic
 kubectl -n kubeflow port-forward svc/mlflow-server 5000:5000 >/dev/null &
 export MLFLOW_TRACKING_URI=http://localhost:5000
-ckf() { uvx --from "ckf-e2e[mlflow] @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz" ckf-e2e "$@"; }
+ckf() { uvx --from "ckf-e2e[mlflow] @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.1.tar.gz" ckf-e2e "$@"; }
 
 kubectl -n $NS apply -f katib/experiment.yaml
 ckf render kserve/isvc.yaml    --version 1 | kubectl -n $NS apply -f -
@@ -270,7 +270,7 @@ infra/gcp-vm.sh delete          # all of it, disk included
 |---|---|---|
 | Login page loops back to Dex | `juju status -m kubeflow oidc-gatekeeper dex-auth`; `kubectl -n kubeflow logs oidc-gatekeeper-0 -c oidc-authservice` | charms not active yet, or a wrong static password (`juju config dex-auth static-password`) |
 | A notebook cell says `MISSING` for an MLflow or AWS variable | `kubectl -n $NS get poddefaults`; the notebook pod's labels | the box wasn't ticked, or resource-dispatcher hasn't synced (`juju status resource-dispatcher`) |
-| A pipeline step fails in pip | the step's log in the Runs page | no egress to PyPI or GitHub from the cluster, or the `v0.1.0` tag missing |
+| A pipeline step fails in pip | the step's log in the Runs page | no egress to PyPI or GitHub from the cluster, or the `v0.1.1` tag missing |
 | The register step can't reach MLflow | its pod's env (`kubectl get pod -o yaml`) | the pod labels didn't match the PodDefaults: check `pipeline.yaml`'s `platforms` section |
 | Katib trials stay *Running* forever | `kubectl -n $NS get pod <trial> -o jsonpath='{.spec.containers[*].name}'` | an `istio-proxy` container kept the Job alive: the template's `sidecar.istio.io/inject: "false"` is missing |
 | Trials succeed but the experiment has no metrics | `-c metrics-logger-and-collector` logs | the trial printed nothing matching `name=value`, or the namespace lacks the collector-injection label |

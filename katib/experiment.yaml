@@ -82,7 +82,7 @@ spec:
                   - --disable-pip-version-check
                   - --root-user-action=ignore
                   - --target=/deps
-                  - https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz
+                  - https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.1.tar.gz
                 volumeMounts:
                   - name: deps
                     mountPath: /deps

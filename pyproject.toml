@@ -1,6 +1,6 @@
 [project]
 name = "ckf-e2e"
-version = "0.1.0"
+version = "0.1.1"
 description = "Charmed Kubeflow end to end: a KFP v2 pipeline, a Katib experiment and a KServe canary for one credit-default model."
 readme = "README.md"
 license = "Apache-2.0"
