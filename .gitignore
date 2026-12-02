@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local rehearsal state (MinIO data, MLflow DB, KFP local outputs)
+.rehearsal/
+local_outputs/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl.bak
+crash.log
+*.auto.tfvars
+terraform.tfvars
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Secrets that must never be committed
+.env
