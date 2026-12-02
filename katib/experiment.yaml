@@ -1,0 +1,114 @@
+# Katib Experiment: tune the two hyperparameters of the pipeline's training step.
+#
+#   kubectl -n <your-profile-namespace> apply -f katib/experiment.yaml
+#
+# Each trial is a Kubernetes Job that runs `python -m ckf_e2e trial`, the same training code
+# as the pipeline's train step, and prints `roc_auc=...` for Katib's StdOut metrics collector.
+# Trials only see the pipeline's training rows (split again 75/25); the test set is kept for
+# the pipeline's evaluate step. The best pair goes back into the pipeline as version 2.
+#
+# Checked against Katib 0.19 (katib-operators track/0.19, Charmed Kubeflow 1.11).
+apiVersion: kubeflow.org/v1beta1
+kind: Experiment
+metadata:
+  name: credit-default-tune
+spec:
+  objective:
+    type: maximize
+    objectiveMetricName: roc_auc
+    additionalMetricNames:
+      - log_loss
+      - average_precision
+    # No goal: every trial runs, so the search is comparable from one run to the next.
+  algorithm:
+    # Tree-structured Parzen Estimator (Katib's hyperopt service), seeded for repeatability.
+    algorithmName: tpe
+    algorithmSettings:
+      - name: random_state
+        value: "42"
+  parallelTrialCount: 3
+  maxTrialCount: 12
+  maxFailedTrialCount: 3
+  parameters:
+    - name: learning_rate
+      parameterType: double
+      feasibleSpace:
+        min: "0.01"
+        max: "0.3"
+        # A learning rate matters by orders of magnitude, so sample it on a log scale.
+        distribution: logUniform
+    - name: max_leaf_nodes
+      parameterType: int
+      feasibleSpace:
+        min: "8"
+        max: "64"
+  metricsCollectorSpec:
+    collector:
+      kind: StdOut
+  trialTemplate:
+    primaryContainerName: training-container
+    retain: false
+    trialParameters:
+      - name: learningRate
+        description: Shrinkage applied to each boosting iteration
+        reference: learning_rate
+      - name: maxLeafNodes
+        description: Maximum number of leaves per tree
+        reference: max_leaf_nodes
+    trialSpec:
+      apiVersion: batch/v1
+      kind: Job
+      spec:
+        backoffLimit: 0
+        template:
+          metadata:
+            annotations:
+              # Profile namespaces get Istio sidecars. A Job whose pod keeps a sidecar running
+              # never completes, so trials opt out (as the CKF 1.11 Katib UAT does).
+              sidecar.istio.io/inject: "false"
+          spec:
+            restartPolicy: Never
+            # Install the package in an init container so the trial's own command stays a
+            # single `python ...` line: Katib wraps the primary container's command in `sh -c`
+            # to redirect its output to the metrics file.
+            initContainers:
+              - name: install
+                image: python:3.11-slim
+                command:
+                  - pip
+                  - install
+                  - --quiet
+                  - --no-cache-dir
+                  - --disable-pip-version-check
+                  - --root-user-action=ignore
+                  - --target=/deps
+                  - https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz
+                volumeMounts:
+                  - name: deps
+                    mountPath: /deps
+            containers:
+              - name: training-container
+                image: python:3.11-slim
+                env:
+                  - name: PYTHONPATH
+                    value: /deps
+                command:
+                  - python
+                  - -m
+                  - ckf_e2e
+                  - trial
+                  - --learning-rate=${trialParameters.learningRate}
+                  - --max-leaf-nodes=${trialParameters.maxLeafNodes}
+                resources:
+                  requests:
+                    cpu: 500m
+                    memory: 512Mi
+                  limits:
+                    cpu: "1"
+                    memory: 1Gi
+                volumeMounts:
+                  - name: deps
+                    mountPath: /deps
+            volumes:
+              - name: deps
+                emptyDir: {}
