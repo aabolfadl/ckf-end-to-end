@@ -1,0 +1,31 @@
+# Concierge configuration for the MP2 VM: Canonical Kubernetes 1.32 and a Juju 3.6 controller
+# bootstrapped on it.
+#
+#   sudo concierge prepare --trace -c infra/concierge.yaml
+#
+# This is the "Get started" tutorial's file for Charmed Kubeflow 1.11, minus two things the
+# project doesn't use: the LXD provider and the charmcraft snap. Run it only on a dedicated
+# VM. Before bootstrapping Kubernetes, concierge stops any containerd.service and deletes
+# /run/containerd, which breaks Docker on a workstation.
+juju:
+  channel: 3.6/stable
+  # Pinned in the tutorial; kept so the controller matches what the docs were tested with.
+  agent-version: 3.6.14
+  model-defaults:
+    logging-config: <root>=INFO; unit=DEBUG
+
+providers:
+  k8s:
+    enable: true
+    bootstrap: true
+    channel: 1.32-classic/stable
+    features:
+      local-storage:
+      load-balancer:
+        enabled: true
+        l2-mode: true
+        # The Istio ingress gateway's LoadBalancer IP. It only has to be free on the VM: you
+        # reach it through an SSH tunnel (infra/gcp-vm.sh tunnel), never from the internet.
+        cidrs: 10.64.140.43/32
+    bootstrap-constraints:
+      root-disk: 4G
