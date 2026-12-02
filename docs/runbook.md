@@ -37,6 +37,7 @@ git clone https://github.com/aabolfadl/ckf-end-to-end.git && cd ckf-end-to-end
 infra/setup-vm.sh tools         # juju 3.6, concierge, terraform
 infra/setup-vm.sh cluster       # concierge prepare: K8s 1.32 + a Juju controller on it
 infra/setup-vm.sh cilium        # the two Cilium settings Istio needs
+infra/setup-vm.sh sysctl        # inotify limits for one node running all of Kubeflow
 read -rs TF_VAR_dex_password && export TF_VAR_dex_password   # 12+ characters
 infra/setup-vm.sh kubeflow      # terraform apply: Kubeflow + MLflow, risk=stable
 infra/setup-vm.sh wait          # until all applications are active
@@ -266,6 +267,9 @@ infra/gcp-vm.sh delete          # all of it, disk included
   100 GB disk the last five volumes failed with `ResourceExhausted: Not enough disk space`
   and Terraform waited on them; growing the disk online (`gcloud compute disks resize`,
   `growpart`, `resize2fs`) unblocked them.
+- **inotify limits.** With the Ubuntu default of 128 inotify instances the node ran out
+  (`Too many open files`). `setup-vm.sh sysctl` raises them to the values CKF's own CI
+  sets on its nodes.
 - **No LXD or charmcraft** in `concierge.yaml`: nothing here builds charms.
 - **No `agent-version: 3.6.14`.** The tutorial's `concierge.yaml` pins the controller agent
   to 3.6.14 while installing the client from `3.6/stable`. On 2 Dec 2026 that client was

@@ -5,6 +5,7 @@
 #   infra/setup-vm.sh tools        # snaps: juju 3.6, concierge, terraform (and kubectl via concierge)
 #   infra/setup-vm.sh cluster      # sudo concierge prepare: Canonical K8s 1.32 + Juju controller
 #   infra/setup-vm.sh cilium       # the two Cilium settings Istio needs (as CKF's CI does)
+#   infra/setup-vm.sh sysctl       # inotify limits a single-node Kubeflow needs (as CKF's CI does)
 #   infra/setup-vm.sh kubeflow     # terraform apply of infra/terraform (needs TF_VAR_dex_password)
 #   infra/setup-vm.sh wait         # until every application is active (15 to 30 minutes)
 #   infra/setup-vm.sh check        # the gateway IP, dashboard reachability, MLflow wiring
@@ -46,6 +47,16 @@ stage_cilium() {
   run kubectl -n kube-system rollout status daemonset cilium --timeout 10m
 }
 
+stage_sysctl() {
+  # Ubuntu allows 128 inotify instances per user; a single node running all of Kubeflow
+  # exhausts them ("Too many open files"). Same values as charmed-kubeflow-solutions
+  # scripts/gh-actions/set_eks_sysctl_config.sh, persisted across reboots.
+  printf '%s\n' "fs.inotify.max_user_instances = 1280" "fs.inotify.max_user_watches = 655360" |
+    run sudo tee /etc/sysctl.d/99-kubeflow.conf >/dev/null
+  run sudo sysctl --system >/dev/null
+  run sysctl fs.inotify.max_user_instances fs.inotify.max_user_watches
+}
+
 stage_kubeflow() {
   if [[ -z "${TF_VAR_dex_password:-}" ]]; then
     echo "Set the dashboard password first:  read -rs TF_VAR_dex_password && export TF_VAR_dex_password" >&2
@@ -76,9 +87,9 @@ stage_check() {
 }
 
 case "${1:-}" in
-  tools | cluster | cilium | kubeflow | wait | check) "stage_$1" ;;
+  tools | cluster | cilium | sysctl | kubeflow | wait | check) "stage_$1" ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
