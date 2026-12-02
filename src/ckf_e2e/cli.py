@@ -42,6 +42,34 @@ def _render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _probe(args: argparse.Namespace) -> int:
+    from ckf_e2e import probe
+
+    old, new = probe.load_version(args.name, args.old), probe.load_version(args.name, args.new)
+    X, _ = probe.held_out()
+    row = probe.pick_row(old, new, X)
+    tally = probe.run(args.url, args.model, row, args.requests)
+    print(probe.report(tally, row, args.old, args.new))
+    if args.expect is not None:
+        lo, hi = tally.interval()
+        if not lo <= args.expect <= hi:
+            print(f"expected {args.expect:.0%} to reach version {args.new}: it didn't")
+            return 1
+        print(f"consistent with the expected {args.expect:.0%}")
+    return 0
+
+
+def _compare(args: argparse.Namespace) -> int:
+    import json
+
+    from ckf_e2e import probe
+
+    X, y = probe.held_out()
+    old, new = probe.load_version(args.name, args.old), probe.load_version(args.name, args.new)
+    print(json.dumps(probe.compare(old, new, X, y, args.threshold), indent=2))
+    return 0
+
+
 def _add_model_selector(p: argparse.ArgumentParser) -> None:
     which = p.add_mutually_exclusive_group(required=True)
     which.add_argument("--version", help="registered model version to look up in MLflow")
@@ -68,6 +96,23 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("template", help="for example kserve/canary.yaml")
     _add_model_selector(r)
     r.set_defaults(func=_render)
+
+    pr = sub.add_parser("probe", help="send one row N times and count which version answered")
+    pr.add_argument("--url", required=True, help="the InferenceService URL (status.url)")
+    pr.add_argument("--old", required=True, help="registered version currently serving")
+    pr.add_argument("--new", required=True, help="registered version in the canary")
+    pr.add_argument("-n", "--requests", type=int, default=200)
+    pr.add_argument("--expect", type=float, help="fail unless this share fits the 95%% interval")
+    pr.add_argument("--model", default=MODEL_NAME, help="served model name (the ISVC's name)")
+    pr.add_argument("--name", default=MODEL_NAME, help="registered model in MLflow")
+    pr.set_defaults(func=_probe)
+
+    c = sub.add_parser("compare", help="test-set metrics of two versions and decisions that flip")
+    c.add_argument("--old", required=True)
+    c.add_argument("--new", required=True)
+    c.add_argument("--threshold", type=float, default=0.5)
+    c.add_argument("--name", default=MODEL_NAME, help="registered model in MLflow")
+    c.set_defaults(func=_compare)
     return p
 
 
