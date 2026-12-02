@@ -26,6 +26,8 @@ dependencies = [
 # SQL stores, while mlflow only asks for sqlalchemy<3.
 mlflow = ["mlflow==2.22.4", "boto3>=1.35", "sqlalchemy>=1.4,<2.1"]
 probe = ["requests>=2.32"]
+# Creating Experiments and InferenceServices from a notebook. kfp 2.16 caps kubernetes<31.
+cluster = ["kubernetes>=30,<31"]
 
 [project.scripts]
 ckf-e2e = "ckf_e2e.cli:main"

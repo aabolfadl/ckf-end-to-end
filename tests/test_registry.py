@@ -72,6 +72,9 @@ def test_logged_run_carries_lineage(tracking, trained):
     assert run.data.tags["kfp_run_id"] == "test-run"
     assert run.data.tags["feature_order"].split(",") == list(data.FEATURES)
     assert run.data.params["max_leaf_nodes"] == "31"
+    assert registry.version_for_run("credit-default", "test-run") == result.version
+    with pytest.raises(LookupError, match="0 versions"):
+        registry.version_for_run("credit-default", "some-other-run")
     pyfunc = mlflow.pyfunc.load_model(f"models:/credit-default/{result.version}")
     np.testing.assert_allclose(pyfunc.predict(Xt[:3]), est.predict_proba(Xt[:3]))
     assert evaluate.positive_scores(est, Xt[:3]).shape == (3,)

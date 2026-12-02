@@ -222,6 +222,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+cluster = [
+    { name = "kubernetes" },
+]
 mlflow = [
     { name = "boto3" },
     { name = "mlflow" },
@@ -244,6 +247,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", marker = "extra == 'mlflow'", specifier = ">=1.35" },
+    { name = "kubernetes", marker = "extra == 'cluster'", specifier = ">=30,<31" },
     { name = "mlflow", marker = "extra == 'mlflow'", specifier = "==2.22.4" },
     { name = "numpy", specifier = "==2.2.4" },
     { name = "pandas", specifier = "==2.2.3" },
@@ -252,7 +256,7 @@ requires-dist = [
     { name = "scipy", specifier = "==1.15.2" },
     { name = "sqlalchemy", marker = "extra == 'mlflow'", specifier = ">=1.4,<2.1" },
 ]
-provides-extras = ["mlflow", "probe"]
+provides-extras = ["mlflow", "probe", "cluster"]
 
 [package.metadata.requires-dev]
 dev = [

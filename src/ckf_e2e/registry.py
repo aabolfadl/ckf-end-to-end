@@ -75,7 +75,26 @@ def log_and_register(
             registered_model_name=registered_model_name,
         )
         uri = mlflow.get_artifact_uri("model")
-    return Registered(str(info.registered_model_version), uri, run.info.run_id)
+    registered_version = str(info.registered_model_version)
+    # Tag the version too, so a KFP run id leads straight to the version it produced.
+    client = mlflow.MlflowClient()
+    for key, value in tags.items():
+        client.set_model_version_tag(registered_model_name, registered_version, key, value)
+    return Registered(registered_version, uri, run.info.run_id)
+
+
+def version_for_run(name: str, kfp_run_id: str) -> str:
+    """The model version a given KFP run registered."""
+    from mlflow import MlflowClient
+
+    versions = [
+        str(v.version)
+        for v in MlflowClient().search_model_versions(f"name='{name}'")
+        if v.tags.get("kfp_run_id") == kfp_run_id
+    ]
+    if len(versions) != 1:
+        raise LookupError(f"{len(versions)} versions of {name} carry kfp_run_id={kfp_run_id}")
+    return versions[0]
 
 
 def storage_uri(name: str, model_version: str | int) -> str:
