@@ -275,13 +275,13 @@ deploymentSpec:
           \        model.load(trained_model.path),\n        X_example=X[:5],\n   \
           \     params={\n            \"learning_rate\": learning_rate,\n        \
           \    \"max_leaf_nodes\": max_leaf_nodes,\n            \"seed\": seed,\n\
-          \            \"threshold\": threshold,\n        },\n        metrics={f\"\
-          test_{k}\": float(v) for k, v in metrics.metadata.items()},\n        tags={\"\
-          kfp_run_id\": kfp_run_id},\n        experiment_name=experiment_name,\n \
-          \       registered_model_name=registered_model_name,\n    )\n    print(f\"\
-          registered {registered_model_name} version {result.version}: {result.storage_uri}\"\
-          )\n    return namedtuple(\"RegisterOutputs\", [\"version\", \"storage_uri\"\
-          ])(\n        result.version, result.storage_uri\n    )\n\n"
+          \            \"threshold\": threshold,\n        },\n        metrics=registry.numeric_metrics(metrics.metadata,\
+          \ prefix=\"test_\"),\n        tags={\"kfp_run_id\": kfp_run_id},\n     \
+          \   experiment_name=experiment_name,\n        registered_model_name=registered_model_name,\n\
+          \    )\n    print(f\"registered {registered_model_name} version {result.version}:\
+          \ {result.storage_uri}\")\n    return namedtuple(\"RegisterOutputs\", [\"\
+          version\", \"storage_uri\"])(\n        result.version, result.storage_uri\n\
+          \    )\n\n"
         image: python:3.11-slim
     exec-train-model:
       container:

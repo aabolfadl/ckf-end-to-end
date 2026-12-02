@@ -78,3 +78,12 @@ def test_logged_run_carries_lineage(tracking, trained):
     pyfunc = mlflow.pyfunc.load_model(f"models:/credit-default/{result.version}")
     np.testing.assert_allclose(pyfunc.predict(Xt[:3]), est.predict_proba(Xt[:3]))
     assert evaluate.positive_scores(est, Xt[:3]).shape == (3,)
+
+
+def test_numeric_metrics_skips_what_the_kfp_backend_adds():
+    # Found on Charmed Kubeflow: the backend's Metrics metadata carries display_name too.
+    metadata = {"display_name": "metrics", "roc_auc": 0.7774, "flag_rate": 0.1243, "ok": True}
+    assert registry.numeric_metrics(metadata, prefix="test_") == {
+        "test_roc_auc": 0.7774,
+        "test_flag_rate": 0.1243,
+    }

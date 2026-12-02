@@ -148,7 +148,7 @@ def register_model(
             "seed": seed,
             "threshold": threshold,
         },
-        metrics={f"test_{k}": float(v) for k, v in metrics.metadata.items()},
+        metrics=registry.numeric_metrics(metrics.metadata, prefix="test_"),
         tags={"kfp_run_id": kfp_run_id},
         experiment_name=experiment_name,
         registered_model_name=registered_model_name,

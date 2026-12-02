@@ -35,6 +35,19 @@ class Registered:
     run_id: str
 
 
+def numeric_metrics(metadata: dict, prefix: str = "") -> dict[str, float]:
+    """The logged values of a KFP Metrics artifact, ready for mlflow.log_metrics.
+
+    On the KFP backend an input Metrics artifact's metadata also holds its display_name
+    ("metrics"), which kfp.local leaves out; anything that isn't a number is skipped.
+    """
+    return {
+        f"{prefix}{name}": float(value)
+        for name, value in metadata.items()
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    }
+
+
 def pip_requirements() -> list[str]:
     return [f"{name}=={version(name)}" for name in PINNED]
 
