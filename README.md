@@ -33,15 +33,17 @@ More in [docs/architecture.md](docs/architecture.md); the step-by-step operation
 
 | Check | Where | Result |
 |---|---|---|
-| Unit and manifest tests (73): data, model, Katib output format, MLflow registration, the compiled pipeline, the Katib Experiment and InferenceServices against their published schemas, the notebook | laptop and CI | pass |
+| Unit and manifest tests (75): data, model, Katib output format, MLflow registration, the compiled pipeline, the Katib Experiment and InferenceServices against their published schemas, the notebook | laptop and CI | pass |
 | The pipeline, each step in its own virtualenv with its real `pip install` line (kfp.local) | laptop | pass |
 | The whole flow with the images Charmed Kubeflow 1.11 deploys: MLflow and MinIO rocks, Katib's trial template, KServe's storage-initializer and sklearnserver rocks, a 90/10 split ([rehearsal/](rehearsal/)) | laptop, Docker | pass, 2 Dec 2026: on the canary 40 of 400 requests reached version 2 (10.0%, 95% interval 7.4% to 13.3%); after promotion 100 of 100 |
 | The Terraform root module (`init`, `validate`) against the pinned `track/1.11` solution | laptop and CI | pass |
-| The runbook on a real Charmed Kubeflow deployment | GCP VM | not yet run |
+| The whole flow on Charmed Kubeflow 1.11, run by the notebook ([run record](docs/runs/2026-12-02-ckf-1.11.md)) | GCP VM | pass, 2 Dec 2026: 20 of 200 canary requests reached version 2 (10.0%, 95% interval 6.6% to 14.9%); after promotion 50 of 50 |
 
-The last row is the part no laptop can do: Charmed Kubeflow needs about 32 GB. Everything
-the cluster would run is pinned to what 1.11 deploys, so the runbook is the remaining step,
-not a rewrite.
+The first run on Charmed Kubeflow found five problems the local rehearsal couldn't: a Juju
+agent pin that breaks bootstrap, a disk too small for the volumes Kubeflow claims, inotify
+limits, a `juju wait-for` that stopped seeing updates, and Metrics metadata that differs
+between the KFP backend and `kfp.local`. Each is fixed in the repository, and the
+[run record](docs/runs/2026-12-02-ckf-1.11.md) lists them with what changed.
 
 ## Layout
 

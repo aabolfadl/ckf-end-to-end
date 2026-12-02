@@ -173,9 +173,9 @@ The cell applies `katib/experiment.yaml` and waits for it to succeed (about 15 m
 
 Same pipeline, with Katib's best pair. The comparison cell prints both versions' test-set
 metrics and the decisions that would change at the 0.5 threshold (`flips`,
-`newly_flagged`, `no_longer_flagged`): read it before letting version 2 take traffic. In
-the local rehearsal, version 2 raised test ROC AUC only from 0.7774 to 0.7795, yet changed
-the decision for 78 of the 6,000 test applicants (28 newly flagged, 50 no longer flagged).
+`newly_flagged`, `no_longer_flagged`): read it before letting version 2 take traffic. On
+the first run, version 2 raised test ROC AUC only from 0.7774 to 0.7785, yet changed the
+decision for 85 of the 6,000 test applicants (21 newly flagged, 64 no longer flagged).
 
 ## 8. Serve version 1 (notebook, cell "Serve version 1")
 
@@ -208,24 +208,23 @@ kubectl -n $NS get inferenceservice credit-default \
 kubectl -n $NS get inferenceservice credit-default -o jsonpath='{.status.components.predictor.address.url}'
 ```
 
-The probe's report is the moment MP2 is about. This one is from the local rehearsal (400
-requests, `rehearsal/rehearse.sh canary`); on the cluster the row and the counts will
-differ, the shape won't:
+The probe's report is the moment MP2 is about. From the first run on Charmed Kubeflow
+([run record](runs/2026-12-02-ckf-1.11.md)):
 
 ```
-probe row: P(default) is 0.571120 from version 1, 0.340802 from 2
-400 requests: 362 answered by version 1, 38 by version 2, 0 by neither
-share reaching version 2: 9.5% (95% interval 7.0% to 12.8%)
-consistent with the expected 10%
+probe row: P(default) is 0.608992 from version 1, 0.342643 from 2
+200 requests: 180 answered by version 1, 20 by version 2, 0 by neither
+share reaching version 2: 10.0% (95% interval 6.6% to 14.9%)
 ```
 
-Note what the probe row is: an applicant version 1 flags (0.57 is above the 0.5 threshold)
+Note what the probe row is: an applicant version 1 flags (0.61 is above the 0.5 threshold)
 and version 2 doesn't. During the canary, that person's decision depends on which revision
 happens to answer.
 
-Tag routing (`serving.kserve.io/enable-tag-routing`) also gives the `latest` and `prev`
-tags their own addresses (listed under `status.components.predictor`), to call one
-version directly while the split is in place.
+Tag routing (`serving.kserve.io/enable-tag-routing`) also gives each side of the split its
+own address, listed in the traffic table: on the first run
+`http://latest-credit-default-predictor.ahmed.10.64.140.43.nip.io` and
+`http://prev-credit-default-predictor.ahmed.10.64.140.43.nip.io`.
 
 **Roll back** instead of promoting: apply the canary with `canaryTrafficPercent: 0`; the
 latest revision stays deployed but gets no traffic.
