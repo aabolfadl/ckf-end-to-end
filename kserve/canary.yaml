@@ -1,0 +1,35 @@
+# Version 2 as a 10% canary. Same InferenceService, new storageUri, plus canaryTrafficPercent.
+#
+#   python -m ckf_e2e render kserve/canary.yaml --version 2 | kubectl -n <namespace> apply -f -
+#
+# KServe (Knative mode, the CKF 1.11 default) creates a new predictor revision for version 2,
+# keeps the last fully rolled-out revision (version 1), and splits traffic 90/10 between them.
+# Roll back with canaryTrafficPercent: 0; promote with kserve/promote.yaml.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: credit-default
+  annotations:
+    sidecar.istio.io/inject: "false"
+    serving.kserve.io/enable-tag-routing: "true"
+spec:
+  predictor:
+    serviceAccountName: kserve-controller-s3
+    minReplicas: 1
+    maxReplicas: 1
+    canaryTrafficPercent: 10
+    model:
+      modelFormat:
+        name: sklearn
+      protocolVersion: v1
+      storageUri: ${MODEL_URI}
+      env:
+        - name: PREDICT_PROBA
+          value: "true"
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi

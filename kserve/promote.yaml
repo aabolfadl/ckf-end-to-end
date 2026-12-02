@@ -1,0 +1,32 @@
+# Promote version 2: drop canaryTrafficPercent and the latest revision takes 100%.
+#
+#   python -m ckf_e2e render kserve/promote.yaml --version 2 | kubectl -n <namespace> apply -f -
+#
+# Identical to isvc.yaml except for the model version it is rendered with.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: credit-default
+  annotations:
+    sidecar.istio.io/inject: "false"
+    serving.kserve.io/enable-tag-routing: "true"
+spec:
+  predictor:
+    serviceAccountName: kserve-controller-s3
+    minReplicas: 1
+    maxReplicas: 1
+    model:
+      modelFormat:
+        name: sklearn
+      protocolVersion: v1
+      storageUri: ${MODEL_URI}
+      env:
+        - name: PREDICT_PROBA
+          value: "true"
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi

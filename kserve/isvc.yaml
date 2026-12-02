@@ -1,0 +1,40 @@
+# Version 1 of the credit-default model, taking all the traffic.
+#
+#   python -m ckf_e2e render kserve/isvc.yaml --version 1 | kubectl -n <namespace> apply -f -
+#
+# MODEL_URI is filled in with the registered version's real location,
+# s3://mlflow/<experiment>/<run>/artifacts/model;
+# `render --version N` looks it up in MLflow. Requests go to /v1/models/credit-default:predict
+# (the sklearn ServingRuntime names the model after the InferenceService).
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: credit-default
+  annotations:
+    # As in the CKF 1.11 UATs: the predictor runs without an Istio sidecar.
+    sidecar.istio.io/inject: "false"
+    # Give each revision its own URL (latest-... and prev-...) next to the split one.
+    serving.kserve.io/enable-tag-routing: "true"
+spec:
+  predictor:
+    # Created in every profile namespace by resource-dispatcher, from kserve-controller's
+    # object-storage relation with mlflow-minio: it carries the S3 credentials and endpoint.
+    serviceAccountName: kserve-controller-s3
+    minReplicas: 1
+    maxReplicas: 1
+    model:
+      modelFormat:
+        name: sklearn
+      protocolVersion: v1
+      storageUri: ${MODEL_URI}
+      env:
+        # Return P(no default), P(default) rather than a bare 0/1 label.
+        - name: PREDICT_PROBA
+          value: "true"
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
