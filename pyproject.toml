@@ -22,7 +22,9 @@ dependencies = [
 [project.optional-dependencies]
 # The MLflow client must match the server: mlflow-server 2.22 on the CKF 1.11 track
 # (charmed-kubeflow-uats track/1.11 pins mlflow==2.22.4 for the same reason).
-mlflow = ["mlflow==2.22.4", "boto3>=1.35"]
+# SQLAlchemy 2.1 removed FallbackAsyncAdaptedQueuePool, which mlflow 2.22.4 imports for its
+# SQL stores, while mlflow only asks for sqlalchemy<3.
+mlflow = ["mlflow==2.22.4", "boto3>=1.35", "sqlalchemy>=1.4,<2.1"]
 probe = ["requests>=2.32"]
 
 [project.scripts]
