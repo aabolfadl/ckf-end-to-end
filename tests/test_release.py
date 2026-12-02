@@ -1,9 +1,8 @@
 """Every place that names the release agrees, so the tag URLs the cluster installs from exist."""
 
 import re
+import tomllib
 from pathlib import Path
-
-import pytest
 
 import ckf_e2e
 
@@ -13,7 +12,6 @@ CLONE = re.compile(r"git clone --branch v([0-9.]+) https://github.com/aabolfadl/
 
 
 def test_package_version_matches_pyproject():
-    tomllib = pytest.importorskip("tomllib")  # Python 3.11+
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert pyproject["project"]["version"] == ckf_e2e.__version__
 
