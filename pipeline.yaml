@@ -1,0 +1,499 @@
+# PIPELINE DEFINITION
+# Name: credit-default
+# Description: Train a credit-default model and register it in MLflow if it beats the bar.
+# Inputs:
+#    data_url: str [Default: '']
+#    experiment_name: str [Default: 'credit-default']
+#    learning_rate: float [Default: 0.1]
+#    max_leaf_nodes: int [Default: 31.0]
+#    min_roc_auc: float [Default: 0.75]
+#    registered_model_name: str [Default: 'credit-default']
+#    seed: int [Default: 42.0]
+#    test_size: float [Default: 0.2]
+#    threshold: float [Default: 0.5]
+components:
+  comp-evaluate-model:
+    executorLabel: exec-evaluate-model
+    inputDefinitions:
+      artifacts:
+        test:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        trained_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        threshold:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      artifacts:
+        metrics:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+      parameters:
+        roc_auc:
+          parameterType: NUMBER_DOUBLE
+  comp-prepare-data:
+    executorLabel: exec-prepare-data
+    inputDefinitions:
+      parameters:
+        data_url:
+          parameterType: STRING
+        seed:
+          parameterType: NUMBER_INTEGER
+        test_size:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      artifacts:
+        test:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        train:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-quality-gate:
+    executorLabel: exec-quality-gate
+    inputDefinitions:
+      parameters:
+        min_roc_auc:
+          parameterType: NUMBER_DOUBLE
+        roc_auc:
+          parameterType: NUMBER_DOUBLE
+  comp-register-model:
+    executorLabel: exec-register-model
+    inputDefinitions:
+      artifacts:
+        metrics:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+        test:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        trained_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        experiment_name:
+          parameterType: STRING
+        kfp_run_id:
+          parameterType: STRING
+        learning_rate:
+          parameterType: NUMBER_DOUBLE
+        max_leaf_nodes:
+          parameterType: NUMBER_INTEGER
+        registered_model_name:
+          parameterType: STRING
+        seed:
+          parameterType: NUMBER_INTEGER
+        threshold:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      parameters:
+        storage_uri:
+          parameterType: STRING
+        version:
+          parameterType: STRING
+  comp-train-model:
+    executorLabel: exec-train-model
+    inputDefinitions:
+      artifacts:
+        train:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        learning_rate:
+          parameterType: NUMBER_DOUBLE
+        max_leaf_nodes:
+          parameterType: NUMBER_INTEGER
+        seed:
+          parameterType: NUMBER_INTEGER
+    outputDefinitions:
+      artifacts:
+        trained_model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-evaluate-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'ckf-e2e @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.16.1'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate_model(\n    test: Input[Dataset],\n    trained_model:\
+          \ Input[Model],\n    threshold: float,\n    metrics: Output[Metrics],\n\
+          ) -> NamedTuple(\"EvaluateOutputs\", [(\"roc_auc\", float)]):\n    \"\"\"\
+          Score the held-out test rows; report ranking and decision metrics.\"\"\"\
+          \n    from collections import namedtuple\n\n    import pandas as pd\n\n\
+          \    from ckf_e2e import data, evaluate, model\n\n    X, y = data.xy(pd.read_csv(test.path))\n\
+          \    scores = evaluate.positive_scores(model.load(trained_model.path), X)\n\
+          \    results = evaluate.metrics(y, scores, threshold)\n    for name, value\
+          \ in results.items():\n        metrics.log_metric(name, round(value, 6))\n\
+          \    return namedtuple(\"EvaluateOutputs\", [\"roc_auc\"])(results[\"roc_auc\"\
+          ])\n\n"
+        image: python:3.11-slim
+    exec-prepare-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - prepare_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'ckf-e2e @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.16.1'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef prepare_data(\n    data_url: str,\n    test_size: float,\n  \
+          \  seed: int,\n    train: Output[Dataset],\n    test: Output[Dataset],\n\
+          ):\n    \"\"\"Load the dataset (the packaged copy when data_url is empty)\
+          \ and split it.\"\"\"\n    from ckf_e2e import data\n\n    df = data.load(data_url)\n\
+          \    train_df, test_df = data.split(df, test_size=test_size, seed=seed)\n\
+          \    train_df.to_csv(train.path, index=False)\n    test_df.to_csv(test.path,\
+          \ index=False)\n    for artifact, frame in ((train, train_df), (test, test_df)):\n\
+          \        artifact.metadata[\"rows\"] = len(frame)\n        artifact.metadata[\"\
+          positive_rate\"] = round(float(frame[data.TARGET].mean()), 4)\n\n"
+        image: python:3.11-slim
+    exec-quality-gate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - quality_gate
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.16.1'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef quality_gate(roc_auc: float, min_roc_auc: float):\n    \"\"\"\
+          Fail the run, loudly, when the model is not good enough to register.\"\"\
+          \"\n    if roc_auc < min_roc_auc:\n        raise SystemExit(f\"not registered:\
+          \ test ROC AUC {roc_auc:.4f} is below {min_roc_auc:.4f}\")\n    print(f\"\
+          test ROC AUC {roc_auc:.4f} clears the bar of {min_roc_auc:.4f}\")\n\n"
+        image: python:3.11-slim
+    exec-register-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - register_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'ckf-e2e[mlflow]\
+          \ @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.16.1'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef register_model(\n    trained_model: Input[Model],\n    test:\
+          \ Input[Dataset],\n    metrics: Input[Metrics],\n    learning_rate: float,\n\
+          \    max_leaf_nodes: int,\n    seed: int,\n    threshold: float,\n    experiment_name:\
+          \ str,\n    registered_model_name: str,\n    kfp_run_id: str,\n) -> NamedTuple(\"\
+          RegisterOutputs\", [(\"version\", str), (\"storage_uri\", str)]):\n    \"\
+          \"\"Log the run to MLflow and register the model; return the version and\
+          \ its S3 URI.\"\"\"\n    from collections import namedtuple\n\n    import\
+          \ pandas as pd\n\n    from ckf_e2e import data, model, registry\n\n    X,\
+          \ _ = data.xy(pd.read_csv(test.path))\n    result = registry.log_and_register(\n\
+          \        model.load(trained_model.path),\n        X_example=X[:5],\n   \
+          \     params={\n            \"learning_rate\": learning_rate,\n        \
+          \    \"max_leaf_nodes\": max_leaf_nodes,\n            \"seed\": seed,\n\
+          \            \"threshold\": threshold,\n        },\n        metrics={f\"\
+          test_{k}\": float(v) for k, v in metrics.metadata.items()},\n        tags={\"\
+          kfp_run_id\": kfp_run_id},\n        experiment_name=experiment_name,\n \
+          \       registered_model_name=registered_model_name,\n    )\n    print(f\"\
+          registered {registered_model_name} version {result.version}: {result.storage_uri}\"\
+          )\n    return namedtuple(\"RegisterOutputs\", [\"version\", \"storage_uri\"\
+          ])(\n        result.version, result.storage_uri\n    )\n\n"
+        image: python:3.11-slim
+    exec-train-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'ckf-e2e @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz'\
+          \  &&  python3 -m pip install --quiet --no-warn-script-location 'kfp==2.16.1'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train_model(\n    train: Input[Dataset],\n    learning_rate:\
+          \ float,\n    max_leaf_nodes: int,\n    seed: int,\n    trained_model: Output[Model],\n\
+          ):\n    \"\"\"Fit the model on the training rows and save it with joblib.\"\
+          \"\"\n    import pandas as pd\n\n    from ckf_e2e import data, model\n\n\
+          \    X, y = data.xy(pd.read_csv(train.path))\n    hp = model.Hyperparameters(learning_rate=learning_rate,\
+          \ max_leaf_nodes=max_leaf_nodes)\n    est = model.fit(X, y, hp, seed)\n\
+          \    model.save(est, trained_model.path)\n    trained_model.metadata.update(\n\
+          \        {\"framework\": \"scikit-learn\", \"boosting_iterations\": int(est.n_iter_),\
+          \ **hp.as_dict()}\n    )\n\n"
+        image: python:3.11-slim
+        resources:
+          cpuRequest: 1.0
+          memoryRequest: 1.073741824
+          resourceCpuRequest: '1'
+          resourceMemoryRequest: 1Gi
+pipelineInfo:
+  description: Train a credit-default model and register it in MLflow if it beats
+    the bar.
+  name: credit-default
+root:
+  dag:
+    tasks:
+      evaluate-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate-model
+        dependentTasks:
+        - prepare-data
+        - train-model
+        inputs:
+          artifacts:
+            test:
+              taskOutputArtifact:
+                outputArtifactKey: test
+                producerTask: prepare-data
+            trained_model:
+              taskOutputArtifact:
+                outputArtifactKey: trained_model
+                producerTask: train-model
+          parameters:
+            threshold:
+              componentInputParameter: threshold
+        taskInfo:
+          name: evaluate
+      prepare-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-prepare-data
+        inputs:
+          parameters:
+            data_url:
+              componentInputParameter: data_url
+            seed:
+              componentInputParameter: seed
+            test_size:
+              componentInputParameter: test_size
+        taskInfo:
+          name: prepare data
+      quality-gate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-quality-gate
+        dependentTasks:
+        - evaluate-model
+        inputs:
+          parameters:
+            min_roc_auc:
+              componentInputParameter: min_roc_auc
+            roc_auc:
+              taskOutputParameter:
+                outputParameterKey: roc_auc
+                producerTask: evaluate-model
+        taskInfo:
+          name: quality gate
+      register-model:
+        cachingOptions: {}
+        componentRef:
+          name: comp-register-model
+        dependentTasks:
+        - evaluate-model
+        - prepare-data
+        - quality-gate
+        - train-model
+        inputs:
+          artifacts:
+            metrics:
+              taskOutputArtifact:
+                outputArtifactKey: metrics
+                producerTask: evaluate-model
+            test:
+              taskOutputArtifact:
+                outputArtifactKey: test
+                producerTask: prepare-data
+            trained_model:
+              taskOutputArtifact:
+                outputArtifactKey: trained_model
+                producerTask: train-model
+          parameters:
+            experiment_name:
+              componentInputParameter: experiment_name
+            kfp_run_id:
+              runtimeValue:
+                constant: '{{$.pipeline_job_uuid}}'
+            learning_rate:
+              componentInputParameter: learning_rate
+            max_leaf_nodes:
+              componentInputParameter: max_leaf_nodes
+            registered_model_name:
+              componentInputParameter: registered_model_name
+            seed:
+              componentInputParameter: seed
+            threshold:
+              componentInputParameter: threshold
+        taskInfo:
+          name: register in MLflow
+      train-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train-model
+        dependentTasks:
+        - prepare-data
+        inputs:
+          artifacts:
+            train:
+              taskOutputArtifact:
+                outputArtifactKey: train
+                producerTask: prepare-data
+          parameters:
+            learning_rate:
+              componentInputParameter: learning_rate
+            max_leaf_nodes:
+              componentInputParameter: max_leaf_nodes
+            seed:
+              componentInputParameter: seed
+        taskInfo:
+          name: train
+  inputDefinitions:
+    parameters:
+      data_url:
+        defaultValue: ''
+        isOptional: true
+        parameterType: STRING
+      experiment_name:
+        defaultValue: credit-default
+        isOptional: true
+        parameterType: STRING
+      learning_rate:
+        defaultValue: 0.1
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      max_leaf_nodes:
+        defaultValue: 31.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      min_roc_auc:
+        defaultValue: 0.75
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      registered_model_name:
+        defaultValue: credit-default
+        isOptional: true
+        parameterType: STRING
+      seed:
+        defaultValue: 42.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      test_size:
+        defaultValue: 0.2
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      threshold:
+        defaultValue: 0.5
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.16.1
+---
+platforms:
+  kubernetes:
+    deploymentSpec:
+      executors:
+        exec-register-model:
+          podMetadata:
+            labels:
+              access-minio: 'true'
+              mlflow-server-minio: 'true'
