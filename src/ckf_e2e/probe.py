@@ -56,7 +56,11 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     p = k / n
     centre = (p + z * z / (2 * n)) / (1 + z * z / n)
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return max(0.0, centre - half), min(1.0, centre + half)
+    # At k == 0 or k == n the exact bound is 0 or 1; floating point lands a hair inside it,
+    # which would make "all 100 answers came from version 2" fail an expected share of 1.0.
+    lo = 0.0 if k == 0 else max(0.0, centre - half)
+    hi = 1.0 if k == n else min(1.0, centre + half)
+    return lo, hi
 
 
 def held_out(seed: int = data.DEFAULT_SEED) -> tuple[np.ndarray, np.ndarray]:

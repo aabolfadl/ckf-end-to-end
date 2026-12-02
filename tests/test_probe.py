@@ -90,6 +90,13 @@ def test_wilson_interval():
     assert probe.wilson(0, 0) == (0.0, 1.0)
 
 
+def test_wilson_bounds_are_exact_at_the_ends():
+    # Found by the rehearsal: after promotion, 100/100 answers from version 2 must be
+    # consistent with an expected share of exactly 1.0.
+    assert probe.wilson(100, 100)[1] == 1.0
+    assert probe.wilson(0, 100)[0] == 0.0
+
+
 def test_compare_counts_flipped_decisions(versions):
     old, new = versions
     X, y = probe.held_out()
