@@ -30,7 +30,11 @@ def strict(schema: dict) -> dict:
 
     def close(node):
         if isinstance(node, dict):
-            if "properties" in node and "additionalProperties" not in node:
+            if (
+                "properties" in node
+                and "additionalProperties" not in node
+                and not node.get("x-kubernetes-preserve-unknown-fields")
+            ):
                 node["additionalProperties"] = False
             for value in node.values():
                 close(value)
