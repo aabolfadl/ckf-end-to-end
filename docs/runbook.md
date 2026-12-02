@@ -100,6 +100,34 @@ Open `ckf-end-to-end/notebooks/ckf-end-to-end.ipynb`, run the install cell, rest
 kernel, and run the rest one cell at a time. The sections below say what to look at while
 each cell runs.
 
+### Without the browser (VM)
+
+The same profile and notebook server as manifests, and the notebook run end to end with
+`nbconvert` inside the server's pod. This is how the first VM run was done.
+
+```bash
+kubectl apply -f infra/profile.yaml                 # profile "ahmed", owner "admin"
+kubectl -n ahmed get poddefaults                    # filled by resource-dispatcher within seconds
+kubectl -n ahmed apply -f notebooks/server.yaml     # the three Configurations as labels
+kubectl -n ahmed exec -it ckf-e2e-0 -c ckf-e2e -- bash
+```
+
+Inside the pod, put conda first on the PATH. A `kubectl exec` shell doesn't get the
+notebook's environment: `python3` there is the image's bare system Python 3.10 without pip,
+while Jupyter and its kernels run `/opt/conda/bin/python` 3.11.
+
+```bash
+export PATH=/opt/conda/bin:$PATH
+git clone --branch v0.1.0 https://github.com/aabolfadl/ckf-end-to-end.git && cd ckf-end-to-end/notebooks
+pip install "kfp[kubernetes]==2.16.1" \
+  "ckf-e2e[mlflow,probe,cluster] @ https://github.com/aabolfadl/ckf-end-to-end/archive/refs/tags/v0.1.0.tar.gz"
+jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+  --output ~/executed.ipynb ckf-end-to-end.ipynb
+```
+
+pip warns that this leaves `httpx` 0.23.0, older than JupyterLab 4.3 wants. The running server
+and kernels are fine; it matters only if JupyterLab itself is restarted from that environment.
+
 ## 5. Version 1: the pipeline (notebook, cell "Version 1")
 
 The cell submits `pipeline.yaml` with default hyperparameters and waits.

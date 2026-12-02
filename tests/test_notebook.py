@@ -63,3 +63,14 @@ def test_installs_this_release():
     install = CODE[0]
     assert f"archive/refs/tags/v{ckf_e2e.__version__}.tar.gz" in install
     assert "kfp[kubernetes]==2.16.1" in install
+
+
+def test_server_manifest_selects_the_three_poddefaults():
+    import yaml
+
+    server = yaml.safe_load((ROOT / "notebooks" / "server.yaml").read_text())
+    labels = server["metadata"]["labels"]
+    # access-ml-pipeline (kfp-profile-controller), mlflow-server-minio and access-minio
+    # (mlflow-server's PodDefault selectors, mlflow-operator track/2.22 src/poddefaults/).
+    for key in ("access-ml-pipeline", "mlflow-server-minio", "access-minio"):
+        assert labels.get(key) == "true", key

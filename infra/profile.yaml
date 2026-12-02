@@ -1,0 +1,16 @@
+# A Kubeflow profile for the Dex static user, without the dashboard's first-login flow.
+#
+#   kubectl apply -f infra/profile.yaml
+#
+# kubeflow-profiles creates the namespace (with the Katib, KServe and Pipelines labels) and
+# RBAC for the owner; resource-dispatcher then copies the MLflow PodDefaults and the
+# kserve-controller-s3 Secret and ServiceAccount into it. The owner's name is what Dex puts
+# in the kubeflow-userid header: for the static user, its username (dex_username, "admin").
+apiVersion: kubeflow.org/v1
+kind: Profile
+metadata:
+  name: ahmed
+spec:
+  owner:
+    kind: User
+    name: admin

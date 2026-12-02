@@ -1,0 +1,33 @@
+# The notebook server the runbook creates in the dashboard, as a manifest.
+#
+#   kubectl -n ahmed apply -f notebooks/server.yaml
+#
+# The three labels are what ticking the boxes under "Configurations" does: each selects a
+# PodDefault in the profile namespace.
+#   access-ml-pipeline   KFP API token (kfp-profile-controller)
+#   mlflow-server-minio  MLFLOW_TRACKING_URI, MLFLOW_S3_ENDPOINT_URL (mlflow-server)
+#   access-minio         AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (mlflow-server)
+# The image is the spawner's default on CKF 1.11 (jupyter-ui's spawner_ui_config.yaml).
+apiVersion: kubeflow.org/v1
+kind: Notebook
+metadata:
+  name: ckf-e2e
+  labels:
+    app: ckf-e2e
+    access-ml-pipeline: "true"
+    mlflow-server-minio: "true"
+    access-minio: "true"
+spec:
+  template:
+    spec:
+      serviceAccountName: default-editor
+      containers:
+        - name: ckf-e2e
+          image: charmedkubeflow/jupyter-scipy:1.10.0-0be57a5
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
