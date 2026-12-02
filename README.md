@@ -78,7 +78,7 @@ Everything is pinned to what Charmed Kubeflow 1.11 (release 1.11-ubuntu2) deploy
 | Component | Version | Pinned where |
 |---|---|---|
 | Charmed Kubeflow | 1.11, `charmed-kubeflow-solutions` at `157e3b0` | `infra/terraform/main.tf` |
-| Kubernetes, Juju | Canonical K8s 1.32-classic, Juju 3.6 (agent 3.6.14) | `infra/concierge.yaml` |
+| Kubernetes, Juju | Canonical K8s 1.32-classic, Juju 3.6/stable (client and agent 3.6.29 on 2 Dec 2026) | `infra/concierge.yaml` |
 | MLflow | server 2.22 (rock `2.22.0-5be7a7a`), client 2.22.4 | `pyproject.toml` |
 | KFP | backend 2.16, SDK `kfp[kubernetes]==2.16.1` | `pyproject.toml`, notebook |
 | Katib | 0.19 | `katib/experiment.yaml`, its schema in `tests/schemas/` |

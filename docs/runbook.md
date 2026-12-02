@@ -261,3 +261,9 @@ infra/gcp-vm.sh delete          # all of it, disk included
 - **Cilium.** CKF's own CI patches Cilium for Istio on Canonical Kubernetes; the tutorial
   doesn't mention it. `setup-vm.sh cilium` applies the same two settings.
 - **No LXD or charmcraft** in `concierge.yaml`: nothing here builds charms.
+- **No `agent-version: 3.6.14`.** The tutorial's `concierge.yaml` pins the controller agent
+  to 3.6.14 while installing the client from `3.6/stable`. On 2 Dec 2026 that client was
+  3.6.29, and the skewed bootstrap on Kubernetes failed: the controller pod's `mongodb`
+  container crash-looped on `cannot read certificate authority file: /var/lib/juju/ca.crt`,
+  and `juju bootstrap` gave up after 60 attempts (concierge retried once, with the same
+  result). Without the pin the agent matches the client and the bootstrap takes a minute.

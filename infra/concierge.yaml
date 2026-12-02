@@ -9,8 +9,10 @@
 # /run/containerd, which breaks Docker on a workstation.
 juju:
   channel: 3.6/stable
-  # Pinned in the tutorial; kept so the controller matches what the docs were tested with.
-  agent-version: 3.6.14
+  # The tutorial also pins agent-version: 3.6.14. Don't: on 2 Dec 2026 the 3.6/stable client
+  # (3.6.29) bootstrapping a 3.6.14 agent on Kubernetes left the controller's mongodb
+  # container crash-looping ("cannot read certificate authority file: /var/lib/juju/ca.crt"),
+  # and the bootstrap timed out. Unpinned, the agent matches the client.
   model-defaults:
     logging-config: <root>=INFO; unit=DEBUG
 
