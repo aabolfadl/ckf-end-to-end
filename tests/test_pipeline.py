@@ -74,3 +74,8 @@ def test_defaults_are_version_one(spec):
     hp = model.Hyperparameters()
     assert params["learning_rate"]["defaultValue"] == hp.learning_rate
     assert params["max_leaf_nodes"]["defaultValue"] == hp.max_leaf_nodes
+
+
+def test_run_outputs_the_registered_version(spec):
+    outputs = spec["pipeline"]["root"]["outputDefinitions"]["parameters"]
+    assert set(outputs) == {"version", "storage_uri"}

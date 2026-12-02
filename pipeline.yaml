@@ -11,6 +11,9 @@
 #    seed: int [Default: 42.0]
 #    test_size: float [Default: 0.2]
 #    threshold: float [Default: 0.5]
+# Outputs:
+#    storage_uri: str
+#    version: str
 components:
   comp-evaluate-model:
     executorLabel: exec-evaluate-model
@@ -328,6 +331,16 @@ pipelineInfo:
   name: credit-default
 root:
   dag:
+    outputs:
+      parameters:
+        storage_uri:
+          valueFromParameter:
+            outputParameterKey: storage_uri
+            producerSubtask: register-model
+        version:
+          valueFromParameter:
+            outputParameterKey: version
+            producerSubtask: register-model
     tasks:
       evaluate-model:
         cachingOptions:
@@ -485,6 +498,12 @@ root:
         defaultValue: 0.5
         isOptional: true
         parameterType: NUMBER_DOUBLE
+  outputDefinitions:
+    parameters:
+      storage_uri:
+        parameterType: STRING
+      version:
+        parameterType: STRING
 schemaVersion: 2.1.0
 sdkVersion: kfp-2.16.1
 ---

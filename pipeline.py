@@ -167,6 +167,13 @@ def quality_gate(roc_auc: float, min_roc_auc: float):
     print(f"test ROC AUC {roc_auc:.4f} clears the bar of {min_roc_auc:.4f}")
 
 
+class PipelineOutputs(NamedTuple):
+    """What a run hands back: the model version it registered, and where KServe can get it."""
+
+    version: str
+    storage_uri: str
+
+
 @dsl.pipeline(
     name="credit-default",
     description="Train a credit-default model and register it in MLflow if it beats the bar.",
@@ -181,7 +188,7 @@ def credit_default(
     min_roc_auc: float = 0.75,
     experiment_name: str = "credit-default",
     registered_model_name: str = "credit-default",
-):
+) -> PipelineOutputs:
     prepared = prepare_data(data_url=data_url, test_size=test_size, seed=seed)
     prepared.set_display_name("prepare data")
 
@@ -223,6 +230,8 @@ def credit_default(
     registered.set_display_name("register in MLflow").set_caching_options(False)
     for key, value in PODDEFAULT_LABELS.items():
         kubernetes.add_pod_label(registered, key, value)
+
+    return PipelineOutputs(registered.outputs["version"], registered.outputs["storage_uri"])
 
 
 COMPILED = Path(__file__).with_name("pipeline.yaml")
