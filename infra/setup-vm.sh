@@ -69,9 +69,22 @@ stage_kubeflow() {
 
 stage_wait() {
   # Charms pass through blocked, waiting and even error while they configure each other;
-  # that is normal until everything settles.
-  run juju wait-for model kubeflow --timeout "${WAIT_SECS}s" \
-    --query 'forEach(applications, app => app.status == "active")'
+  # that is normal until everything settles. This polls `juju status` rather than using
+  # `juju wait-for`: on the first VM run wait-for went on printing "waiting..." for 24
+  # minutes after all 41 applications were active (the same query, run fresh, returned at
+  # once), presumably because its watch dropped while the controller was overloaded.
+  local deadline=$((SECONDS + WAIT_SECS)) summary
+  while :; do
+    summary=$(juju status -m kubeflow --format=json |
+      jq -r '[.applications[]."application-status".current] | group_by(.) | map("\(.[0])=\(length)") | join(" ")')
+    echo "$(date +%T) ${summary}"
+    [[ $summary =~ ^active=[0-9]+$ ]] && break
+    if ((SECONDS > deadline)); then
+      echo "timed out after ${WAIT_SECS}s" >&2
+      return 1
+    fi
+    sleep 30
+  done
   run juju status -m kubeflow
 }
 
